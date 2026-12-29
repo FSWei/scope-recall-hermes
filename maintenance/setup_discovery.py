@@ -38,9 +38,19 @@ def user_home(environment: Mapping[str, str], *, platform: str = sys.platform) -
 
 
 def host_locations(environment: Mapping[str, str], *, platform: str = sys.platform) -> dict[str, Path]:
-    """Return defaults and explicit overrides without reading the filesystem or expanding tilde."""
+    """Return host roots, preserving an existing Windows Hermes home on older installs."""
     home = user_home(environment, platform=platform)
     locations = {host: Path(environment.get(key) or home / folder) for host, (key, folder) in HOST_DIRECTORIES.items()}
+    if platform == "win32" and not environment.get("HERMES_HOME"):
+        local = environment.get("LOCALAPPDATA", "").strip()
+        base = Path(local) if local else home / "AppData" / "Local"
+        suffix = environment.get("HERMES_DATA_DIR_SUFFIX", "")
+        if not base.is_absolute() or any(char in suffix for char in "/\\:"):
+            raise ValueError("expected an absolute LOCALAPPDATA and a directory name suffix")
+        native = base / ("hermes" + suffix)
+        # A suffix explicitly selects a separate installation. Never fall back to another profile.
+        if suffix or native.is_dir() or not locations["hermes"].is_dir():
+            locations["hermes"] = native
     if any(not path.is_absolute() for path in locations.values()):
         raise ValueError("host home overrides must be absolute")
     return locations
