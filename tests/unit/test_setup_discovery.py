@@ -118,6 +118,8 @@ def test_windows_discovers_hermes_in_local_appdata(tmp_path):
     env = {"USERPROFILE": str(user)}
     assert host_locations(env, platform="win32")["hermes"] == native
     assert host_locations(env, platform="linux")["hermes"] == user / ".hermes"
+    (user / ".hermes").mkdir()
+    assert host_locations(env, platform="win32")["hermes"] == native
     relocated = tmp_path / "redirected"
     env.update(LOCALAPPDATA=str(relocated), HERMES_DATA_DIR_SUFFIX="-work")
     expected = relocated / "hermes-work"
